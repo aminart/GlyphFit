@@ -1,0 +1,24 @@
+{
+  "id": "glyphfit",
+  "name": "GlyphFit",
+  "kind": "web",
+  "port": 8130,
+  "ai": true,
+  "exe": "GlyphFit",
+  "icon": { "file": "icons/glyphfit.svg", "style": "logo" },
+  "tagline": "Le caractère qui manquait, parfaitement intégré.",
+  "description": "GlyphFit ajoute un caractère dessiné dans Figma à une police existante, dans toutes ses graisses. Il mesure en direct si le nouveau caractère s'accorde avec les autres (hauteurs, épaisseur, densité, approches), propose les réglages qui corrigent les écarts, et livre les polices avec une page de test à faire valider.",
+  "points": [
+    "Dessin collé depuis Figma, ajouté à une copie des polices : les originaux ne sont jamais modifiés.",
+    "Contrôle de cohérence chiffré et corrections proposées, à valider.",
+    "Réglages reportés d'une graisse à l'autre, inclinaison automatique pour l'italique.",
+    "Avis de l'IA facultatif : la police ne quitte jamais le poste."
+  ],
+  "tutorial": [
+    { "title": "Dessinez le caractère dans Figma", "text": "Tapez quelques lettres de la police en taille 1000 et dessinez entre elles, en reprenant leurs hauteurs et leurs épaisseurs." },
+    { "title": "Chargez les polices et le dessin", "text": "Choisissez les fichiers .ttf ou .otf de chaque graisse, puis collez la forme copiée en SVG depuis Figma (Ctrl + V)." },
+    { "title": "Indiquez l'intention", "text": "Choisissez avec quoi le caractère doit s'accorder (capitales, minuscules, exposant…) et son code Unicode." },
+    { "title": "Ajustez jusqu'à la cohérence", "text": "Suivez les points à vérifier, appliquez les corrections proposées, puis reportez les réglages sur les autres graisses." },
+    { "title": "Livrez", "text": "Donnez un numéro de version et exportez l'archive : polices, planches de contrôle, page de test et fiche de saisie." }
+  ]
+}

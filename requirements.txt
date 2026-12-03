@@ -1,0 +1,4 @@
+fonttools
+skia-pathops
+pillow
+brotli

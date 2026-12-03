@@ -1,0 +1,104 @@
+name: Build Windows exe
+
+# Fabrique GlyphFit.exe sur une machine Windows de GitHub :
+# - à la main (onglet Actions) : l'exe est disponible en artefact « GlyphFit-windows » ;
+# - à chaque release (workflow Release, ou release publiée à la main) : l'exe et un zip sont joints à la release
+#   (GlyphFit-X.Y.Z.exe, GlyphFit-X.Y.Z-windows.zip). Le tag doit correspondre au fichier VERSION.
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: version
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "GlyphFit $version"
+          tag="${{ inputs.tag || github.event.release.tag_name }}"
+          if [ -n "$tag" ] && [ "$tag" != "v$version" ]; then
+            echo "::error::Le tag $tag ne correspond pas au fichier VERSION ($version). Lancer scripts/bump_version.py avant la release."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Exécutable
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+          pyinstaller --noconfirm GlyphFit.spec
+
+      - name: Vérification
+        run: |
+          ./dist/GlyphFit.exe --version
+          ./dist/GlyphFit.exe --port 8597 --no-browser &
+          for i in $(seq 90); do
+            if curl -sf http://127.0.0.1:8597/health > health.json; then
+              cat health.json; echo
+              grep -q '"app": "glyphfit"' health.json || { echo "::error::Identifiant inattendu"; exit 1; }
+              grep -q '"version": "${{ steps.version.outputs.version }}"' health.json || { echo "::error::Version inattendue"; exit 1; }
+              curl -sf http://127.0.0.1:8597/ | grep -q 'GlyphFit' || { echo "::error::Interface absente"; exit 1; }
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::L'exe ne répond pas sur /health"
+          exit 1
+
+      - name: Vérification de l'ajout d'un caractère dans l'exe
+        run: |
+          python - <<'PY'
+          import base64, json, sys, urllib.request
+          sys.path.insert(0, "tests")
+          from polices import build, SVG
+          police = build("essai.ttf")
+          data = base64.b64encode(open(police, "rb").read()).decode()
+          corps = {"code": "U+E000", "refs": "HENOZ", "item": {"name": "essai.ttf", "data": data, "svg": SVG}}
+          req = urllib.request.Request("http://127.0.0.1:8597/preview", json.dumps(corps).encode(),
+                                       {"Content-Type": "application/json", "X-Atelier": "1", "Host": "127.0.0.1:8597"})
+          r = json.load(urllib.request.urlopen(req, timeout=180))
+          assert len(r["checks"]) == 8, r
+          print("Aperçu calculé par l'exe :", sum(c["status"] == "ok" for c in r["checks"]), "/ 8")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlyphFit-windows
+          path: dist/GlyphFit.exe
+          if-no-files-found: error
+
+      - name: Joindre l'exe et le zip à la release
+        if: inputs.tag != '' || github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="GlyphFit-${{ steps.version.outputs.version }}.exe"
+          cp dist/GlyphFit.exe "dist/$name"
+          base="GlyphFit-${{ steps.version.outputs.version }}-windows"
+          mkdir -p "dist/zip/$base"
+          cp dist/GlyphFit.exe CHANGELOG.md README.md catalogue-glyphfit.json icone/glyphfit.svg "dist/zip/$base/"
+          (cd dist/zip && python -m zipfile -c "../$base.zip" "$base")
+          gh release upload "${{ inputs.tag || github.event.release.tag_name }}" "dist/$name" "dist/$base.zip" --clobber
